@@ -21,9 +21,16 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddHeiInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        // Base de datos
+        // Base de datos — leer con fallback explícito para garantizar que la env var
+        // ConnectionStrings__DefaultConnection sea siempre la fuente en producción
+        var connectionString = configuration.GetConnectionString("DefaultConnection")
+            ?? configuration["ConnectionStrings__DefaultConnection"]
+            ?? throw new InvalidOperationException(
+                "ConnectionStrings:DefaultConnection no está configurada. " +
+                "Establece la variable de entorno ConnectionStrings__DefaultConnection.");
+
         services.AddDbContext<HeiDbContext>(options =>
-            options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
+            options.UseNpgsql(connectionString));
 
         // Identity
         services.AddIdentity<ApplicationUser, IdentityRole>(options =>

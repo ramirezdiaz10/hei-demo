@@ -13,12 +13,23 @@ AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Asegurar que las variables de entorno se carguen con prioridad máxima
+builder.Configuration.AddEnvironmentVariables();
+
 Log.Logger = new LoggerConfiguration()
     .ReadFrom.Configuration(builder.Configuration)
     .Enrich.FromLogContext()
     .WriteTo.Console()
     .CreateLogger();
 builder.Host.UseSerilog();
+
+// Diagnóstico: loguear la connection string activa (sin credenciales completas en prod real,
+// pero necesario para verificar que la env var se está leyendo correctamente)
+var connectionStringDiag = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? builder.Configuration["ConnectionStrings__DefaultConnection"]
+    ?? "(NO CONFIGURADA)";
+Console.WriteLine($"[STARTUP] CONNECTION STRING USADA: {connectionStringDiag}");
+Console.WriteLine($"[STARTUP] ASPNETCORE_ENVIRONMENT: {builder.Environment.EnvironmentName}");
 
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
