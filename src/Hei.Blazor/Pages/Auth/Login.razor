@@ -1,0 +1,133 @@
+@page "/login"
+@layout MinimalLayout
+@inject HeiAuthStateProvider AuthProvider
+@inject NavigationManager Nav
+
+<div class="hei-login-shell">
+
+    <!-- ── Panel de marca (izquierda) ─────────────────────── -->
+    <div class="hei-login-brand-panel" aria-hidden="true">
+        <div class="hei-login-logo">
+            <div class="hei-login-logo-icon">
+                <i class="bi bi-shield-check"></i>
+            </div>
+            <div class="hei-login-logo-text">
+                <span class="hei-login-logo-name">HEI</span>
+                <span class="hei-login-logo-org">Archivo Nacional</span>
+            </div>
+        </div>
+
+        <div class="hei-login-hero">
+            <h1 class="hei-login-hero-title">
+                Evaluación integral<br />
+                de <span>soluciones</span><br />
+                tecnológicas
+            </h1>
+            <p class="hei-login-hero-text">
+                Plataforma institucional para la evaluación, análisis y certificación
+                de herramientas de gestión documental conforme a los estándares del
+                Archivo Nacional de Costa Rica.
+            </p>
+        </div>
+
+        <div class="hei-login-copy">
+            © 2024 Archivo Nacional de Costa Rica &nbsp;·&nbsp; Sistema HEI v1.0
+        </div>
+    </div>
+
+    <!-- ── Panel de formulario (derecha) ──────────────────── -->
+    <div class="hei-login-form-panel">
+        <div class="hei-login-form-wrap">
+
+            <div class="hei-login-form-header">
+                <h2 class="hei-login-form-title">Iniciar sesión</h2>
+                <p class="hei-login-form-subtitle">Ingrese sus credenciales institucionales</p>
+            </div>
+
+            @if (!string.IsNullOrEmpty(_error))
+            {
+                <div class="hei-alert hei-alert-danger" role="alert" style="margin-bottom:16px;">
+                    <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                    <span>@_error</span>
+                </div>
+            }
+
+            <EditForm Model="_model" OnValidSubmit="HandleLogin" class="hei-login-form">
+
+                <div class="hei-form-group">
+                    <label class="hei-label" for="hei-email">Correo electrónico</label>
+                    <div class="hei-input-icon-wrap">
+                        <i class="bi bi-envelope input-icon" aria-hidden="true"></i>
+                        <InputText id="hei-email"
+                                   class="hei-input form-control"
+                                   @bind-Value="_model.Email"
+                                   placeholder="usuario@ancr.go.cr"
+                                   autocomplete="email"
+                                   type="email" />
+                    </div>
+                </div>
+
+                <div class="hei-form-group">
+                    <label class="hei-label" for="hei-password">Contraseña</label>
+                    <div class="hei-input-icon-wrap">
+                        <i class="bi bi-lock input-icon" aria-hidden="true"></i>
+                        <InputText id="hei-password"
+                                   class="hei-input form-control"
+                                   type="password"
+                                   @bind-Value="_model.Password"
+                                   placeholder="••••••••"
+                                   autocomplete="current-password" />
+                    </div>
+                </div>
+
+                <button type="submit"
+                        class="btn btn-primary hei-login-submit"
+                        disabled="@_loading"
+                        aria-busy="@_loading">
+                    @if (_loading)
+                    {
+                        <span class="hei-spinner hei-spinner-sm" aria-hidden="true"></span>
+                        <span>Autenticando...</span>
+                    }
+                    else
+                    {
+                        <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>
+                        <span>Iniciar sesión</span>
+                    }
+                </button>
+
+            </EditForm>
+
+            <div class="hei-login-footer">
+                Acceso restringido a personal autorizado del Archivo Nacional.<br />
+                Ante problemas de acceso, contacte al administrador del sistema.
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+@code {
+    private LoginModel _model = new();
+    private string? _error;
+    private bool _loading;
+
+    private async Task HandleLogin()
+    {
+        _loading = true;
+        _error = null;
+        var success = await AuthProvider.LoginAsync(_model.Email, _model.Password);
+        if (success)
+            Nav.NavigateTo("/");
+        else
+            _error = "Credenciales inválidas. Verifique su correo y contraseña.";
+        _loading = false;
+    }
+
+    private class LoginModel
+    {
+        public string Email    { get; set; } = "";
+        public string Password { get; set; } = "";
+    }
+}

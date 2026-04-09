@@ -1,0 +1,95 @@
+@page "/models/{ModelId:guid}/versions"
+@attribute [Authorize]
+@inject ICatalogService CatalogService
+@inject NavigationManager Nav
+
+<!-- ── Encabezado ───────────────────────────────────────────── -->
+<div class="hei-page-header hei-anim-fade-up">
+    <div class="hei-page-title-group">
+        <h1 class="hei-page-title">Versiones del modelo</h1>
+        <p class="hei-page-subtitle">Historial de versiones publicadas y en borrador</p>
+    </div>
+    <div class="hei-page-actions">
+        <button class="btn btn-outline-secondary btn-sm" @onclick="GoBack">
+            <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver
+        </button>
+    </div>
+</div>
+
+<!-- ── Tabla / Estado ─────────────────────────────────────────── -->
+@if (_versions == null)
+{
+    <div class="hei-table-wrap">
+        <div class="hei-loader-wrap">
+            <div class="hei-spinner hei-spinner-lg" aria-label="Cargando versiones..."></div>
+            <span class="hei-loader-text">Cargando versiones…</span>
+        </div>
+    </div>
+}
+else if (!_versions.Any())
+{
+    <div class="hei-table-wrap">
+        <div class="hei-empty">
+            <div class="hei-empty-icon" aria-hidden="true"><i class="bi bi-layers"></i></div>
+            <p class="hei-empty-title">Sin versiones disponibles</p>
+            <p class="hei-empty-text">Este modelo no tiene versiones registradas aún.</p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="hei-table-wrap hei-anim-fade-up">
+        <table class="hei-table" role="table" aria-label="Versiones del modelo">
+            <thead>
+                <tr>
+                    <th scope="col">Versión</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Dimensiones</th>
+                    <th scope="col">Publicada</th>
+                    <th scope="col"><span class="sr-only">Acciones</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var v in _versions)
+                {
+                    var isPublished = v.Status == "Published";
+                    <tr>
+                        <td>
+                            <span class="cell-primary">v@(v.VersionNumber)</span>
+                        </td>
+                        <td>
+                            <span class="hei-badge @(isPublished ? "hei-badge-published" : "hei-badge-unpublished")">
+                                @(isPublished ? "Publicada" : "Borrador")
+                            </span>
+                        </td>
+                        <td>@v.DimensionCount</td>
+                        <td>
+                            <span class="text-muted">
+                                @(v.PublishedAt.HasValue ? v.PublishedAt.Value.ToString("dd/MM/yyyy") : "—")
+                            </span>
+                        </td>
+                        <td>
+                            <div class="hei-table-actions">
+                                <a href="/models/versions/@v.Id/dimensions" class="btn btn-outline-primary btn-sm">
+                                    <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i> Dimensiones
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid ModelId { get; set; }
+    private List<HeiModelVersionDto>? _versions;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _versions = await CatalogService.GetVersionsAsync(ModelId);
+    }
+
+    private void GoBack() => Nav.NavigateTo("/models");
+}

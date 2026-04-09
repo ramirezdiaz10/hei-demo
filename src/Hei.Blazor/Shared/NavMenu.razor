@@ -1,0 +1,104 @@
+@inject HeiAuthStateProvider AuthProvider
+@inject NavigationManager Nav
+
+<aside class="hei-sidebar @(Collapsed ? "collapsed" : "")"
+       role="navigation"
+       aria-label="Navegación principal">
+
+    <!-- ── Menú de navegación ─────────────────────────────── -->
+    <nav class="hei-sidebar-nav">
+
+        <div class="hei-nav-section">
+            <span class="hei-nav-section-label">Menú</span>
+
+            <a href="/"
+               class="hei-nav-item @(IsExact("/") ? "active" : "")"
+               title="@(Collapsed ? "Dashboard" : "")"
+               aria-current="@(IsExact("/") ? "page" : null)">
+                <i class="bi bi-speedometer2 nav-icon" aria-hidden="true"></i>
+                <span class="nav-text">Dashboard</span>
+            </a>
+
+            <a href="/models"
+               class="hei-nav-item @(IsPrefix("/models") ? "active" : "")"
+               title="@(Collapsed ? "Modelos HEI" : "")"
+               aria-current="@(IsPrefix("/models") ? "page" : null)">
+                <i class="bi bi-diagram-3 nav-icon" aria-hidden="true"></i>
+                <span class="nav-text">Modelos HEI</span>
+            </a>
+
+            <a href="/solutions"
+               class="hei-nav-item @(IsPrefix("/solutions") ? "active" : "")"
+               title="@(Collapsed ? "Soluciones" : "")"
+               aria-current="@(IsPrefix("/solutions") ? "page" : null)">
+                <i class="bi bi-box-seam nav-icon" aria-hidden="true"></i>
+                <span class="nav-text">Soluciones</span>
+            </a>
+
+            <a href="/assessments"
+               class="hei-nav-item @(IsPrefix("/assessments") ? "active" : "")"
+               title="@(Collapsed ? "Evaluaciones" : "")"
+               aria-current="@(IsPrefix("/assessments") ? "page" : null)">
+                <i class="bi bi-clipboard-check nav-icon" aria-hidden="true"></i>
+                <span class="nav-text">Evaluaciones</span>
+            </a>
+        </div>
+
+        <div class="hei-nav-section">
+            <span class="hei-nav-section-label">Análisis</span>
+
+            <a href="/reports"
+               class="hei-nav-item @(IsPrefix("/reports") ? "active" : "")"
+               title="@(Collapsed ? "Reportes" : "")"
+               aria-current="@(IsPrefix("/reports") ? "page" : null)">
+                <i class="bi bi-file-earmark-bar-graph nav-icon" aria-hidden="true"></i>
+                <span class="nav-text">Reportes</span>
+            </a>
+        </div>
+
+    </nav>
+
+    <!-- ── Footer con usuario y logout ───────────────────── -->
+    <AuthorizeView>
+        <Authorized>
+            <div class="hei-sidebar-footer">
+                <div class="hei-sidebar-user">
+                    <div class="hei-sb-avatar" aria-hidden="true">
+                        @(context.User.Identity?.Name?.Substring(0, 1).ToUpper() ?? "U")
+                    </div>
+                    <div class="hei-sb-userinfo">
+                        <span class="hei-sb-username">@context.User.Identity?.Name</span>
+                        <span class="hei-sb-role">Evaluador</span>
+                    </div>
+                </div>
+                <button class="hei-logout-btn"
+                        @onclick="Logout"
+                        title="@(Collapsed ? "Cerrar sesión" : "")"
+                        aria-label="Cerrar sesión">
+                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+                    <span class="btn-text">Cerrar sesión</span>
+                </button>
+            </div>
+        </Authorized>
+    </AuthorizeView>
+
+</aside>
+
+@code {
+    [Parameter] public bool Collapsed { get; set; }
+
+    private async Task Logout()
+    {
+        await AuthProvider.LogoutAsync();
+        Nav.NavigateTo("/login");
+    }
+
+    private string CurrentPath =>
+        new Uri(Nav.Uri).AbsolutePath.TrimEnd('/');
+
+    private bool IsExact(string path) =>
+        CurrentPath == path.TrimEnd('/') || (path == "/" && CurrentPath == "");
+
+    private bool IsPrefix(string prefix) =>
+        CurrentPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+}

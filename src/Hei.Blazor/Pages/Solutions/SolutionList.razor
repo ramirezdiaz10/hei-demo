@@ -1,0 +1,177 @@
+@page "/solutions"
+@attribute [Authorize]
+@inject ISolutionService SolutionService
+@inject NavigationManager Nav
+
+<!-- ── Encabezado ───────────────────────────────────────────── -->
+<div class="hei-page-header hei-anim-fade-up">
+    <div class="hei-page-title-group">
+        <h1 class="hei-page-title">Soluciones</h1>
+        <p class="hei-page-subtitle">Registro de herramientas tecnológicas bajo evaluación</p>
+    </div>
+    <div class="hei-page-actions">
+        @if (!_showCreate)
+        {
+            <button class="btn btn-primary" @onclick="() => _showCreate = true">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i> Nueva solución
+            </button>
+        }
+    </div>
+</div>
+
+<!-- ── Formulario de creación ─────────────────────────────────── -->
+@if (_showCreate)
+{
+    <div class="hei-form-panel hei-anim-fade-up">
+        <div class="hei-form-panel-header">
+            <h2 class="hei-form-panel-title">
+                <i class="bi bi-plus-circle panel-icon" aria-hidden="true"></i>
+                Registrar nueva solución
+            </h2>
+        </div>
+        <div class="hei-form-panel-body">
+            <EditForm Model="_newSolution" OnValidSubmit="HandleCreate">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Nombre</label>
+                        <InputText class="form-control" @bind-Value="_newSolution.Name" placeholder="Nombre de la solución" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Proveedor</label>
+                        <InputText class="form-control" @bind-Value="_newSolution.Vendor" placeholder="Empresa desarrolladora" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Versión</label>
+                        <InputText class="form-control" @bind-Value="_newSolution.Version" placeholder="Ej. 2.4.1" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Tipo de licencia</label>
+                        <InputText class="form-control" @bind-Value="_newSolution.LicenseType" placeholder="Ej. Propietario, Open Source" />
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Sitio web</label>
+                        <InputText class="form-control" @bind-Value="_newSolution.WebsiteUrl" placeholder="https://" type="url" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Descripción</label>
+                        <InputTextArea class="form-control" @bind-Value="_newSolution.Description"
+                                       placeholder="Descripción general de la solución y sus capacidades…"
+                                       rows="3" />
+                    </div>
+                </div>
+                <div class="hei-form-actions" style="margin-top:16px;">
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-check-lg" aria-hidden="true"></i> Guardar solución
+                    </button>
+                    <button type="button" class="btn btn-secondary" @onclick="CancelCreate">
+                        Cancelar
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+<!-- ── Tabla / Estado ─────────────────────────────────────────── -->
+@if (_solutions == null)
+{
+    <div class="hei-table-wrap">
+        <div class="hei-loader-wrap">
+            <div class="hei-spinner hei-spinner-lg" aria-label="Cargando soluciones..."></div>
+            <span class="hei-loader-text">Cargando soluciones…</span>
+        </div>
+    </div>
+}
+else if (!_solutions.Any())
+{
+    <div class="hei-table-wrap">
+        <div class="hei-empty">
+            <div class="hei-empty-icon" aria-hidden="true"><i class="bi bi-box-seam"></i></div>
+            <p class="hei-empty-title">Sin soluciones registradas</p>
+            <p class="hei-empty-text">Registre la primera solución tecnológica para comenzar a evaluarla.</p>
+            <button class="btn btn-primary btn-sm" @onclick="() => _showCreate = true" style="margin-top:8px;">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i> Nueva solución
+            </button>
+        </div>
+    </div>
+}
+else
+{
+    <div class="hei-table-wrap hei-anim-fade-up">
+        <table class="hei-table" role="table" aria-label="Lista de soluciones">
+            <thead>
+                <tr>
+                    <th scope="col">Nombre</th>
+                    <th scope="col">Proveedor</th>
+                    <th scope="col">Versión</th>
+                    <th scope="col">Evaluaciones</th>
+                    <th scope="col"><span class="sr-only">Acciones</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var s in _solutions)
+                {
+                    <tr>
+                        <td>
+                            <span class="cell-primary">@s.Name</span>
+                            @if (!string.IsNullOrEmpty(s.LicenseType))
+                            {
+                                <span class="cell-secondary">@s.LicenseType</span>
+                            }
+                        </td>
+                        <td>@s.Vendor</td>
+                        <td>
+                            <span class="hei-text-code">@s.Version</span>
+                        </td>
+                        <td>
+                            @if (s.AssessmentCount > 0)
+                            {
+                                <span class="hei-badge hei-badge-inprogress">@s.AssessmentCount</span>
+                            }
+                            else
+                            {
+                                <span class="text-muted">—</span>
+                            }
+                        </td>
+                        <td>
+                            <div class="hei-table-actions">
+                                <a href="/solutions/@s.Id" class="btn btn-outline-primary btn-sm">
+                                    <i class="bi bi-eye" aria-hidden="true"></i> Ver
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<SolutionDto>? _solutions;
+    private CreateSolutionRequest _newSolution = new();
+    private bool _showCreate;
+
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _solutions = await SolutionService.GetAllAsync();
+    }
+
+    private async Task HandleCreate()
+    {
+        var state  = await AuthState!;
+        var userId = state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "";
+        await SolutionService.CreateAsync(_newSolution, userId);
+        _solutions  = await SolutionService.GetAllAsync();
+        _showCreate = false;
+        _newSolution = new();
+    }
+
+    private void CancelCreate()
+    {
+        _showCreate  = false;
+        _newSolution = new();
+    }
+}

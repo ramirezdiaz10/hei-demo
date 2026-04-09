@@ -1,0 +1,399 @@
+@page "/assessments/{Id:guid}"
+@attribute [Authorize]
+@inject IAssessmentService AssessmentService
+@inject ICatalogService CatalogService
+@inject IScoringService ScoringService
+@inject IRecommendationService RecommendationService
+@inject IEvidenceService EvidenceService
+@inject NavigationManager Nav
+
+<!-- ── Encabezado ───────────────────────────────────────────── -->
+<div class="hei-page-header hei-anim-fade-up">
+    <div class="hei-page-title-group">
+        <h1 class="hei-page-title">@(_assessment?.Title ?? "Evaluación")</h1>
+        <p class="hei-page-subtitle">Detalle y respuesta de criterios por dimensión</p>
+    </div>
+    <div class="hei-page-actions">
+        <button class="btn btn-outline-secondary btn-sm" @onclick='() => Nav.NavigateTo("/assessments")'>
+            <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver
+        </button>
+    </div>
+</div>
+
+@if (_assessment == null)
+{
+    <div class="hei-table-wrap">
+        <div class="hei-loader-wrap">
+            <div class="hei-spinner hei-spinner-lg" aria-label="Cargando evaluación..."></div>
+            <span class="hei-loader-text">Cargando evaluación…</span>
+        </div>
+    </div>
+    return;
+}
+
+<!-- ── Barra de estado ────────────────────────────────────────── -->
+<div class="hei-assessment-bar hei-anim-fade-up">
+    <div class="hei-assessment-meta">
+        <div class="hei-assessment-meta-item">
+            <i class="bi bi-circle-fill meta-icon" aria-hidden="true"></i>
+            <span class="hei-badge hei-badge-@StatusColor(_assessment.Status)">
+                @StatusLabel(_assessment.Status)
+            </span>
+        </div>
+        <div class="hei-assessment-meta-item">
+            <i class="bi bi-box-seam meta-icon" aria-hidden="true"></i>
+            <strong>@_assessment.SolutionName</strong>
+        </div>
+        <div class="hei-assessment-meta-item">
+            <i class="bi bi-tag meta-icon" aria-hidden="true"></i>
+            Modelo <strong>v@(_assessment.HeiModelVersionNumber)</strong>
+        </div>
+        <div class="hei-assessment-meta-item">
+            <i class="bi bi-list-check meta-icon" aria-hidden="true"></i>
+            Progreso: <strong>@_assessment.ResponseCount / @_assessment.TotalCriteriaCount</strong>
+        </div>
+    </div>
+
+    <div class="hei-assessment-actions">
+        @if (_assessment.Status == "Draft")
+        {
+            <button class="btn btn-primary btn-sm" @onclick="Start">
+                <i class="bi bi-play-fill" aria-hidden="true"></i> Iniciar evaluación
+            </button>
+        }
+        @if (_assessment.Status == "InProgress")
+        {
+            <button class="btn btn-info btn-sm" @onclick="CalculateScore">
+                <i class="bi bi-calculator" aria-hidden="true"></i> Calcular puntaje
+            </button>
+            <button class="btn btn-warning btn-sm" @onclick="SubmitReview">
+                <i class="bi bi-send" aria-hidden="true"></i> Enviar a revisión
+            </button>
+        }
+        @if (_assessment.Status == "UnderReview")
+        {
+            <button class="btn btn-info btn-sm" @onclick="CalculateScore">
+                <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Recalcular
+            </button>
+            <button class="btn btn-success btn-sm" @onclick="Close">
+                <i class="bi bi-check-circle" aria-hidden="true"></i> Cerrar evaluación
+            </button>
+        }
+    </div>
+</div>
+
+<!-- ── Mensaje de feedback ────────────────────────────────────── -->
+@if (_message != null)
+{
+    <div class="hei-alert @(_isError ? "hei-alert-danger" : "hei-alert-success") hei-anim-fade-up"
+         role="alert" style="margin-bottom:16px;">
+        <i class="bi @(_isError ? "bi-exclamation-triangle-fill" : "bi-check-circle-fill")" aria-hidden="true"></i>
+        <span>@_message</span>
+        <button type="button"
+                class="btn-close ms-auto"
+                @onclick="() => _message = null"
+                aria-label="Cerrar"
+                style="background-size:12px;padding:0;"></button>
+    </div>
+}
+
+<!-- ── Panel de puntaje ───────────────────────────────────────── -->
+@if (_score != null)
+{
+    <div class="hei-score-panel border-@ClassColor(_score.Classification) hei-anim-fade-up"
+         aria-label="Panel de puntaje">
+        <div class="hei-score-grid">
+            <div class="hei-score-cell">
+                <span class="hei-score-value">@_score.GlobalScore.ToString("F1")</span>
+                <span class="hei-score-sublabel">Puntaje global</span>
+            </div>
+            <div class="hei-score-cell">
+                <span class="hei-badge hei-badge-@ClassColor(_score.Classification)" style="font-size:13px;padding:5px 12px;">
+                    @ClassLabel(_score.Classification)
+                </span>
+                <span class="hei-score-sublabel" style="margin-top:6px;">Clasificación</span>
+            </div>
+            <div class="hei-score-cell">
+                <span class="hei-score-value" style="color: @(_score.GatesFailedCount > 0 ? "var(--c-danger)" : "var(--c-success)")">
+                    @_score.GatesFailedCount
+                </span>
+                <span class="hei-score-sublabel">Gates fallidos</span>
+                @if (_score.FailedGatesCodes.Any())
+                {
+                    <div class="hei-score-failed-codes" title="Criterios gate fallidos">
+                        @string.Join(", ", _score.FailedGatesCodes)
+                    </div>
+                }
+            </div>
+            <div class="hei-score-cell">
+                <span class="hei-badge hei-badge-@RiskColor(_score.RiskLevel)" style="font-size:13px;padding:5px 12px;">
+                    @RiskLabel(_score.RiskLevel)
+                </span>
+                <span class="hei-score-sublabel" style="margin-top:6px;">
+                    Riesgo (@_score.RiskIndex.ToString("F1")%)
+                </span>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ── Tabs de dimensiones ────────────────────────────────────── -->
+@if (_dimensions.Any())
+{
+    <ul class="nav nav-tabs hei-anim-fade-up" role="tablist" aria-label="Dimensiones de evaluación">
+        @foreach (var dim in _dimensions)
+        {
+            var isActive = _selectedDim?.Id == dim.Id;
+            <li class="nav-item" role="presentation">
+                <button class="nav-link @(isActive ? "active" : "")"
+                        role="tab"
+                        aria-selected="@isActive"
+                        @onclick="() => SelectDimension(dim)">
+                    <span>@dim.Code</span>
+                    <span>@dim.Name</span>
+                </button>
+            </li>
+        }
+    </ul>
+}
+
+<!-- ── Criterios de la dimensión seleccionada ─────────────────── -->
+@if (_selectedDim != null && _criteria != null)
+{
+    <div class="hei-anim-fade-up">
+        <div class="hei-section-header" style="margin-bottom:12px;">
+            <h2 class="hei-section-title">
+                <i class="bi bi-list-task title-icon" aria-hidden="true"></i>
+                @_selectedDim.Name
+            </h2>
+            <span class="hei-section-count">Peso: @_selectedDim.Weight%</span>
+        </div>
+
+        @foreach (var crit in _criteria)
+        {
+            var response  = _responses.FirstOrDefault(r => r.HeiCriterionId == crit.Id);
+            var isGateFail = response == null && crit.Importance == "Gate"
+                             && _assessment.Status is "UnderReview" or "Closed";
+
+            <div class="hei-criterion-card @(isGateFail ? "gate-failed" : "")">
+
+                <!-- Cabecera del criterio -->
+                <div class="hei-criterion-header">
+                    <div>
+                        <span class="hei-criterion-title">@crit.Name</span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                        <span class="hei-criterion-code">@crit.Code</span>
+                        <span class="hei-badge hei-badge-@ImportanceColor(crit.Importance)">
+                            @ImportanceLabel(crit.Importance)
+                        </span>
+                        @if (crit.RequiresEvidence)
+                        {
+                            <span class="hei-badge hei-badge-draft" title="Requiere evidencia documental">
+                                <i class="bi bi-paperclip" aria-hidden="true"></i> Evidencia
+                            </span>
+                        }
+                        @if (response != null)
+                        {
+                            <span class="hei-badge hei-badge-closed" title="Respuesta registrada">
+                                @response.NormalizedValue.ToString("F0")/100
+                            </span>
+                        }
+                    </div>
+                </div>
+
+                <!-- Descripción y metadatos -->
+                @if (!string.IsNullOrEmpty(crit.Description))
+                {
+                    <p class="hei-criterion-desc">@crit.Description</p>
+                }
+
+                <div class="hei-criterion-meta">
+                    <span><i class="bi bi-rulers" aria-hidden="true"></i> Escala: @crit.ResponseScale</span>
+                    <span><i class="bi bi-bar-chart" aria-hidden="true"></i> Peso: @crit.Weight</span>
+                </div>
+
+                <!-- Formulario de respuesta (solo en InProgress) -->
+                @if (_assessment.Status == "InProgress")
+                {
+                    <div class="hei-criterion-response-form">
+                        <div class="hei-form-group">
+                            <label class="hei-label" for="val-@crit.Id">Valor</label>
+                            <input id="val-@crit.Id"
+                                   type="number"
+                                   step="any"
+                                   class="form-control form-control-sm"
+                                   value="@(response?.RawValue)"
+                                   @onchange="e => SetRawValue(crit.Id, e)"
+                                   aria-label="Valor de respuesta para @crit.Code" />
+                        </div>
+                        <div class="hei-form-group">
+                            <label class="hei-label" for="just-@crit.Id">Justificación</label>
+                            <input id="just-@crit.Id"
+                                   type="text"
+                                   class="form-control form-control-sm"
+                                   value="@(response?.Justification)"
+                                   @onchange="e => SetJustification(crit.Id, e)"
+                                   placeholder="Argumento técnico o evidencia…"
+                                   aria-label="Justificación para @crit.Code" />
+                        </div>
+                        <div class="hei-form-group" style="justify-content:flex-end;">
+                            <label class="hei-label">&nbsp;</label>
+                            <button class="btn @(response != null ? "btn-success" : "btn-primary") btn-sm"
+                                    @onclick="() => SubmitResponse(crit)">
+                                <i class="bi @(response != null ? "bi-arrow-repeat" : "bi-check")" aria-hidden="true"></i>
+                                @(response != null ? "Actualizar" : "Responder")
+                            </button>
+                        </div>
+                    </div>
+                }
+
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private AssessmentDto? _assessment;
+    private List<HeiDimensionDto> _dimensions = new();
+    private List<HeiCriterionDto>? _criteria;
+    private List<AssessmentResponseDto> _responses = new();
+    private HeiDimensionDto? _selectedDim;
+    private AssessmentScoreDto? _score;
+    private string? _message;
+    private bool _isError;
+
+    private Dictionary<Guid, decimal> _rawValues     = new();
+    private Dictionary<Guid, string?> _justifications = new();
+
+    protected override async Task OnInitializedAsync() => await LoadData();
+
+    private async Task LoadData()
+    {
+        _assessment = await AssessmentService.GetByIdAsync(Id);
+        _dimensions = await CatalogService.GetDimensionsAsync(_assessment.HeiModelVersionId);
+        _responses  = await AssessmentService.GetResponsesAsync(Id);
+        _score      = await ScoringService.GetByAssessmentAsync(Id);
+        if (_dimensions.Any() && _selectedDim == null)
+            await SelectDimension(_dimensions.First());
+    }
+
+    private async Task SelectDimension(HeiDimensionDto dim)
+    {
+        _selectedDim = dim;
+        _criteria    = await CatalogService.GetCriteriaAsync(dim.Id);
+    }
+
+    private void SetRawValue(Guid criterionId, ChangeEventArgs e)
+    {
+        if (decimal.TryParse(e.Value?.ToString(), out var val))
+            _rawValues[criterionId] = val;
+    }
+
+    private void SetJustification(Guid criterionId, ChangeEventArgs e)
+    {
+        _justifications[criterionId] = e.Value?.ToString();
+    }
+
+    private async Task SubmitResponse(HeiCriterionDto crit)
+    {
+        var state  = await AuthState!;
+        var userId = state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "";
+        var existing = _responses.FirstOrDefault(r => r.HeiCriterionId == crit.Id);
+        var rawVal   = _rawValues.GetValueOrDefault(crit.Id, existing?.RawValue ?? 0);
+        var justif   = _justifications.GetValueOrDefault(crit.Id, existing?.Justification);
+
+        try
+        {
+            await AssessmentService.SubmitResponseAsync(new SubmitResponseRequest
+            {
+                AssessmentId   = Id,
+                HeiCriterionId = crit.Id,
+                RawValue       = rawVal,
+                Justification  = justif
+            }, userId);
+            _responses  = await AssessmentService.GetResponsesAsync(Id);
+            _assessment = await AssessmentService.GetByIdAsync(Id);
+            ShowMessage("Respuesta guardada correctamente.", false);
+        }
+        catch (Exception ex) { ShowMessage(ex.Message, true); }
+    }
+
+    private async Task Start()        => await DoAction(() => AssessmentService.StartAsync(Id, GetUserId()));
+    private async Task SubmitReview() => await DoAction(() => AssessmentService.SubmitForReviewAsync(Id, GetUserId()));
+    private async Task Close()        => await DoAction(() => AssessmentService.CloseAsync(Id, GetUserId()));
+
+    private async Task CalculateScore()
+    {
+        try
+        {
+            _score = await ScoringService.CalculateAsync(Id, GetUserId());
+            ShowMessage("Puntaje calculado correctamente.", false);
+        }
+        catch (Exception ex) { ShowMessage(ex.Message, true); }
+    }
+
+    private async Task DoAction(Func<Task<AssessmentDto>> action)
+    {
+        try
+        {
+            _assessment = await action();
+            await LoadData();
+            ShowMessage("Acción completada con éxito.", false);
+        }
+        catch (Exception ex) { ShowMessage(ex.Message, true); }
+    }
+
+    private string GetUserId()
+    {
+        var state = AuthState!.Result;
+        return state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "";
+    }
+
+    private void ShowMessage(string msg, bool error) { _message = msg; _isError = error; }
+
+    private string StatusColor(string s) => s switch
+    {
+        "Draft" => "draft", "InProgress" => "inprogress", "UnderReview" => "review",
+        "Closed" => "closed", "Cancelled" => "cancelled", _ => "draft"
+    };
+
+    private string StatusLabel(string s) => s switch
+    {
+        "Draft" => "Borrador", "InProgress" => "En progreso", "UnderReview" => "En revisión",
+        "Closed" => "Cerrado", "Cancelled" => "Cancelado", _ => s
+    };
+
+    private string ClassColor(string c) => c switch
+    {
+        "Suitable" => "suitable", "Conditional" => "conditional", "NotSuitable" => "unsuitable", _ => "draft"
+    };
+
+    private string ClassLabel(string c) => c switch
+    {
+        "Suitable" => "Apto", "Conditional" => "Condicional", "NotSuitable" => "No apto", _ => c
+    };
+
+    private string RiskColor(string r) => r switch
+    {
+        "Low" => "low", "Medium" => "medium", "High" => "high", "Critical" => "critical-risk", _ => "draft"
+    };
+
+    private string RiskLabel(string r) => r switch
+    {
+        "Low" => "Bajo", "Medium" => "Medio", "High" => "Alto", "Critical" => "Crítico", _ => r
+    };
+
+    private string ImportanceColor(string i) => i switch
+    {
+        "Gate" => "gate", "Critical" => "critical", "Desirable" => "desirable", _ => "draft"
+    };
+
+    private string ImportanceLabel(string i) => i switch
+    {
+        "Gate" => "Gate", "Critical" => "Crítico", "Desirable" => "Deseable", _ => i
+    };
+}

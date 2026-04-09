@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(grep -r \"Bootstrap\\\\|MudBlazor\\\\|Tailwind\\\\|Material\" /c/Projects/HEI/src/Hei.Blazor/*.csproj)",
+      "Bash(grep:*)",
+      "Bash(dotnet build:*)",
+      "Bash(dotnet run:*)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:5003/)",
+      "Bash(dotnet --version)",
+      "Bash(dotnet ef:*)",
+      "Bash(dotnet restore:*)",
+      "Bash(\".tools/dotnet-ef.exe\" --version)",
+      "Bash(\".tools/dotnet-ef.exe\" migrations:*)",
+      "Bash(head -50 \"C:/Projects/HEI DEMO/src/Hei.Infrastructure/Data/Migrations/\"*InitialPostgres.cs)",
+      "Bash(ls \"C:/Projects/HEI DEMO/src/Hei.Infrastructure/Data/Migrations/\"*InitialPostgres*.cs)",
+      "Bash(dotnet test:*)",
+      "Bash(docker:*)",
+      "Bash(Start-Process \"C:\\\\Program Files\\\\Docker\\\\Docker\\\\Docker Desktop.exe\")",
+      "Bash(start \"\" \"C:\\\\Program Files\\\\Docker\\\\Docker\\\\Docker Desktop.exe\")",
+      "Bash(cmd /c start \"\" \"C:\\\\Program Files\\\\Docker\\\\Docker\\\\Docker Desktop.exe\")",
+      "Bash(break)",
+      "Bash(sed:*)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:8080/)",
+      "Bash(curl -sL http://localhost:8080/)"
+    ]
+  }
+}

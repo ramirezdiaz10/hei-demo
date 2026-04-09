@@ -1,0 +1,83 @@
+@page "/models"
+@attribute [Authorize]
+@inject ICatalogService CatalogService
+
+<!-- ── Encabezado ───────────────────────────────────────────── -->
+<div class="hei-page-header hei-anim-fade-up">
+    <div class="hei-page-title-group">
+        <h1 class="hei-page-title">Modelos HEI</h1>
+        <p class="hei-page-subtitle">Catálogo de modelos de evaluación disponibles</p>
+    </div>
+</div>
+
+<!-- ── Tabla / Estado ─────────────────────────────────────────── -->
+@if (_models == null)
+{
+    <div class="hei-table-wrap">
+        <div class="hei-loader-wrap">
+            <div class="hei-spinner hei-spinner-lg" aria-label="Cargando modelos..."></div>
+            <span class="hei-loader-text">Cargando modelos…</span>
+        </div>
+    </div>
+}
+else if (!_models.Any())
+{
+    <div class="hei-table-wrap">
+        <div class="hei-empty">
+            <div class="hei-empty-icon" aria-hidden="true"><i class="bi bi-diagram-3"></i></div>
+            <p class="hei-empty-title">Sin modelos registrados</p>
+            <p class="hei-empty-text">No existen modelos HEI en el catálogo aún.</p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="hei-table-wrap hei-anim-fade-up">
+        <table class="hei-table" role="table" aria-label="Modelos HEI">
+            <thead>
+                <tr>
+                    <th scope="col">Código</th>
+                    <th scope="col">Nombre</th>
+                    <th scope="col">Versiones</th>
+                    <th scope="col">Creado</th>
+                    <th scope="col"><span class="sr-only">Acciones</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var m in _models)
+                {
+                    <tr>
+                        <td>
+                            <span class="hei-text-code">@m.Code</span>
+                        </td>
+                        <td>
+                            <span class="cell-primary">@m.Name</span>
+                        </td>
+                        <td>
+                            <span class="hei-badge hei-badge-inprogress">@m.VersionCount versiones</span>
+                        </td>
+                        <td>
+                            <span class="text-muted">@m.CreatedAt.ToString("dd/MM/yyyy")</span>
+                        </td>
+                        <td>
+                            <div class="hei-table-actions">
+                                <a href="/models/@m.Id/versions" class="btn btn-outline-primary btn-sm">
+                                    <i class="bi bi-layers" aria-hidden="true"></i> Versiones
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<HeiModelDto>? _models;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _models = await CatalogService.GetModelsAsync();
+    }
+}

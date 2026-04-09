@@ -1,0 +1,158 @@
+@page "/"
+@attribute [Authorize]
+@inject ICatalogService CatalogService
+@inject ISolutionService SolutionService
+@inject IAssessmentService AssessmentService
+
+<!-- ── Encabezado de página ──────────────────────────────────── -->
+<div class="hei-page-header hei-anim-fade-up">
+    <div class="hei-page-title-group">
+        <h1 class="hei-page-title">Panel de control</h1>
+        <p class="hei-page-subtitle">Resumen ejecutivo del estado de evaluaciones HEI</p>
+    </div>
+</div>
+
+<!-- ── KPIs ─────────────────────────────────────────────────── -->
+<div class="hei-stat-grid hei-stagger">
+
+    <div class="hei-stat-card hei-stat-blue">
+        <div class="hei-stat-icon-wrap" aria-hidden="true">
+            <i class="bi bi-diagram-3"></i>
+        </div>
+        <div class="hei-stat-content">
+            <span class="hei-stat-value">@_modelCount</span>
+            <span class="hei-stat-label">Modelos HEI</span>
+        </div>
+    </div>
+
+    <div class="hei-stat-card hei-stat-green">
+        <div class="hei-stat-icon-wrap" aria-hidden="true">
+            <i class="bi bi-box-seam"></i>
+        </div>
+        <div class="hei-stat-content">
+            <span class="hei-stat-value">@_solutionCount</span>
+            <span class="hei-stat-label">Soluciones registradas</span>
+        </div>
+    </div>
+
+    <div class="hei-stat-card hei-stat-gold">
+        <div class="hei-stat-icon-wrap" aria-hidden="true">
+            <i class="bi bi-clipboard-check"></i>
+        </div>
+        <div class="hei-stat-content">
+            <span class="hei-stat-value">@_assessmentCount</span>
+            <span class="hei-stat-label">Total de evaluaciones</span>
+        </div>
+    </div>
+
+    <div class="hei-stat-card hei-stat-orange">
+        <div class="hei-stat-icon-wrap" aria-hidden="true">
+            <i class="bi bi-arrow-repeat"></i>
+        </div>
+        <div class="hei-stat-content">
+            <span class="hei-stat-value">@_activeCount</span>
+            <span class="hei-stat-label">En progreso</span>
+        </div>
+    </div>
+
+</div>
+
+<!-- ── Evaluaciones recientes ─────────────────────────────────── -->
+<div class="hei-section-header hei-anim-fade-up">
+    <h2 class="hei-section-title">
+        <i class="bi bi-clock-history title-icon" aria-hidden="true"></i>
+        Evaluaciones recientes
+    </h2>
+    @if (_recentAssessments.Any())
+    {
+        <span class="hei-section-count">@_recentAssessments.Count en total</span>
+    }
+</div>
+
+@if (_recentAssessments.Any())
+{
+    <div class="hei-table-wrap hei-anim-fade-up">
+        <table class="hei-table" role="table" aria-label="Evaluaciones recientes">
+            <thead>
+                <tr>
+                    <th scope="col">Título</th>
+                    <th scope="col">Solución</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Creada</th>
+                    <th scope="col"><span class="sr-only">Acciones</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var a in _recentAssessments.Take(8))
+                {
+                    <tr>
+                        <td><span class="cell-primary">@a.Title</span></td>
+                        <td>@a.SolutionName</td>
+                        <td>
+                            <span class="hei-badge hei-badge-@StatusColor(a.Status)">
+                                @StatusLabel(a.Status)
+                            </span>
+                        </td>
+                        <td><span class="text-muted">@a.CreatedAt.ToString("dd/MM/yyyy")</span></td>
+                        <td>
+                            <div class="hei-table-actions">
+                                <a href="/assessments/@a.Id" class="btn btn-outline-primary btn-sm">
+                                    <i class="bi bi-arrow-right-circle" aria-hidden="true"></i> Ver
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+else
+{
+    <div class="hei-table-wrap hei-anim-fade-up">
+        <div class="hei-empty">
+            <div class="hei-empty-icon" aria-hidden="true"><i class="bi bi-clipboard-x"></i></div>
+            <p class="hei-empty-title">Sin evaluaciones registradas</p>
+            <p class="hei-empty-text">Cree una evaluación desde la sección Evaluaciones para comenzar.</p>
+            <a href="/assessments" class="btn btn-primary btn-sm" style="margin-top:8px;">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i> Nueva evaluación
+            </a>
+        </div>
+    </div>
+}
+
+@code {
+    private int _modelCount, _solutionCount, _assessmentCount, _activeCount;
+    private List<AssessmentDto> _recentAssessments = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        var models    = await CatalogService.GetModelsAsync();
+        _modelCount   = models.Count;
+        var solutions = await SolutionService.GetAllAsync();
+        _solutionCount = solutions.Count;
+        _recentAssessments = await AssessmentService.GetAllAsync();
+        _assessmentCount   = _recentAssessments.Count;
+        _activeCount       = _recentAssessments.Count(a => a.Status == "InProgress");
+    }
+
+    private string StatusColor(string s) => s switch
+    {
+        "Draft"       => "draft",
+        "InProgress"  => "inprogress",
+        "UnderReview" => "review",
+        "Closed"      => "closed",
+        "Cancelled"   => "cancelled",
+        _             => "draft"
+    };
+
+    private string StatusLabel(string s) => s switch
+    {
+        "Draft"       => "Borrador",
+        "InProgress"  => "En progreso",
+        "UnderReview" => "En revisión",
+        "Closed"      => "Cerrado",
+        "Cancelled"   => "Cancelado",
+        _             => s
+    };
+}

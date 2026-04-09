@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: hei-demo
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: ConnectionStrings__DefaultConnection
+        sync: false   # se configura manualmente en el dashboard de Render
+      - key: Jwt__Key
+        sync: false   # se configura manualmente en el dashboard de Render
+      - key: Jwt__Issuer
+        value: HEI
+      - key: Jwt__Audience
+        value: HEI
+      - key: FileStorage__BasePath
+        value: /tmp/uploads
